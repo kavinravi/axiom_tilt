@@ -1,7 +1,6 @@
 # Autoresearch Round 2 — Final State
 
 **Run window:** 2026-05-18 00:24 → 09:26 (≈9 hours autonomous loop)
-**Operator:** Claude (overnight adaptive iteration)
 **Triggering question:** Round 1 found PPO matches but does not beat the Score-Prop baseline. Can structural / observation / algorithm changes find a meaningful win?
 
 ## TL;DR

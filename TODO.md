@@ -1,7 +1,5 @@
 # axiom_tilt — Continuation TODO
 
-> **Handoff for fresh Claude session.** Read this first to ramp without the prior transcript.
-
 ## Project at a glance
 
 `axiom_tilt` is a research project: text-enhanced RL portfolio allocation. Two-stage architecture — (1) FinBERT + LightGBM ranker over ~400 S&P 500 names produces top-K each week, (2) PPO RL agent allocates among the top-K under transaction costs and constraints.
@@ -192,7 +190,6 @@ python -m src.data.clean_filings --workers 16
 - **No bloat.** Single-responsibility modules, no premature abstraction (no `BaseFooProvider`, no plugin systems).
 - **Notebooks for model code, `.py` for data fetching.** `src/` is for `data/` and `utils/` only.
 - **TDD for deterministic units** (parsers, rate limiters, helpers); smoke tests for API clients; no mock-of-the-thing-being-tested.
-- **Commit messages: simple, no Claude/AI attribution.**
 - **Push to GitHub** when work blocks need to sync to laptop. The `data-ingestion` branch is currently pushed but not merged to `main`.
 - **Confirm before model work.** Don't auto-progress from data ingestion into FinBERT/ranker/RL.
 
