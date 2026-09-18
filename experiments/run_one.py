@@ -64,6 +64,7 @@ def _build_env(scoreboard, cfg, seed):
         action_high=cfg['action_high'],
         score_bias=cfg.get('score_bias', 0.0),
         baseline_anchor=cfg.get('baseline_anchor', False),
+        baseline_type=cfg.get('baseline_type', 'score'),
         tilt_scale=cfg.get('tilt_scale', 1.0),
         include_portfolio_state=cfg.get('include_portfolio_state', False),
         history_len=cfg.get('history_len', 4),
@@ -166,6 +167,7 @@ def backtest_against_score_prop(cfg: dict, out_dir: Path) -> dict:
         reward_type=cfg['reward_type'], action_high=cfg['action_high'],
         score_bias=cfg.get('score_bias', 0.0),
         baseline_anchor=cfg.get('baseline_anchor', False),
+        baseline_type=cfg.get('baseline_type', 'score'),
         tilt_scale=cfg.get('tilt_scale', 1.0),
         include_portfolio_state=cfg.get('include_portfolio_state', False),
         history_len=cfg.get('history_len', 4),
@@ -207,8 +209,12 @@ def backtest_against_score_prop(cfg: dict, out_dir: Path) -> dict:
         action, _ = model.predict(obs_norm, deterministic=True)
         # If baseline_anchor, replicate env's tilt transform; else raw simplex projection.
         if cfg.get('baseline_anchor', False):
-            raw_scores = cur['score'].to_numpy(dtype=np.float32)[:TOP_K]
-            baseline_w = project_to_simplex(raw_scores, max_weight=cfg['max_weight'])
+            if cfg.get('baseline_type', 'score') == 'mcap':
+                raw_mcap = cur['mcap'].to_numpy(dtype=np.float32)[:TOP_K]
+                baseline_signal = np.log(np.maximum(raw_mcap, 1e-8))
+            else:
+                baseline_signal = cur['score'].to_numpy(dtype=np.float32)[:TOP_K]
+            baseline_w = project_to_simplex(baseline_signal, max_weight=cfg['max_weight'])
             tilted = np.log(baseline_w + 1e-8) + cfg.get('tilt_scale', 1.0) * np.asarray(action, dtype=np.float32)
             return project_to_simplex(np.asarray(tilted, dtype=np.float64),
                                       max_weight=cfg['max_weight'])

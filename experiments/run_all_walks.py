@@ -33,8 +33,8 @@ from src.utils.io import repo_root
 from src.utils.rl_env import PortfolioEnv
 
 REPO_ROOT = repo_root()
+# OUT_ROOT is set in main() from cfg['output_subdir'] (default 'rl_round2' for back-compat).
 OUT_ROOT = REPO_ROOT / 'artifacts' / 'rl_round2'
-OUT_ROOT.mkdir(parents=True, exist_ok=True)
 TOP_K = 30
 
 
@@ -52,9 +52,11 @@ def make_env_fn(scoreboard, cfg, seed):
             episode_length=cfg['episode_length'], cost_bps=cfg['cost_bps'],
             max_weight=cfg['max_weight'], reward_type=cfg['reward_type'],
             sharpe_window=cfg.get('sharpe_window', 8),
+            downside_lambda=cfg.get('downside_lambda', 5.0),
             action_high=cfg['action_high'],
             score_bias=cfg.get('score_bias', 0.0),
             baseline_anchor=cfg.get('baseline_anchor', False),
+            baseline_type=cfg.get('baseline_type', 'score'),
             tilt_scale=cfg.get('tilt_scale', 1.0),
             include_portfolio_state=cfg.get('include_portfolio_state', False),
             history_len=cfg.get('history_len', 4),
@@ -162,6 +164,10 @@ def main():
 
     walk_start = int(sys.argv[2]) if len(sys.argv) > 2 else 1
     walk_end = int(sys.argv[3]) if len(sys.argv) > 3 else 16
+
+    global OUT_ROOT
+    OUT_ROOT = REPO_ROOT / 'artifacts' / cfg.get('output_subdir', 'rl_round2')
+    OUT_ROOT.mkdir(parents=True, exist_ok=True)
 
     print(f'=== MULTI-WALK TRAINING: walks {walk_start}..{walk_end} ===')
     print(f'config: {cfg.get("exp_id", cfg_path.stem)}')

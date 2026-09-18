@@ -39,10 +39,11 @@ from src.utils.backtest import (
 )
 
 REPO_ROOT = repo_root()
+# TRAINING_ROOT + OUT_DIR are set in main() from cfg ('output_subdir',
+# 'backtest_subdir'); defaults match the round-2 winner (config 038) layout.
 TRAINING_ROOT = REPO_ROOT / 'artifacts' / 'rl_round2'
 SCOREBOARD_ROOT = REPO_ROOT / 'artifacts' / 'rl'  # scoreboards still live here
 OUT_DIR = REPO_ROOT / 'artifacts' / 'backtest_round2'
-OUT_DIR.mkdir(parents=True, exist_ok=True)
 
 TOP_K = 30
 RANDOM_STATE = 42
@@ -56,9 +57,11 @@ def env_kwargs_from_cfg(cfg: dict, scoreboard):
         episode_length=cfg['episode_length'], cost_bps=cfg['cost_bps'],
         max_weight=cfg['max_weight'], reward_type=cfg['reward_type'],
         sharpe_window=cfg.get('sharpe_window', 8),
+        downside_lambda=cfg.get('downside_lambda', 5.0),
         action_high=cfg['action_high'],
         score_bias=cfg.get('score_bias', 0.0),
         baseline_anchor=cfg.get('baseline_anchor', False),
+        baseline_type=cfg.get('baseline_type', 'score'),
         tilt_scale=cfg.get('tilt_scale', 1.0),
         include_portfolio_state=cfg.get('include_portfolio_state', False),
         history_len=cfg.get('history_len', 4),
@@ -95,8 +98,12 @@ def make_ppo_weights_fn(cfg, walk_id, sb_test):
         action, _ = model.predict(obs_norm, deterministic=True)
         # Replicate training-time action -> weights mapping (tilt if enabled).
         if cfg.get('baseline_anchor', False):
-            raw_scores = cur['score'].to_numpy(dtype=np.float32)[:TOP_K]
-            baseline_w = project_to_simplex(raw_scores, max_weight=cfg['max_weight'])
+            if cfg.get('baseline_type', 'score') == 'mcap':
+                raw_mcap = cur['mcap'].to_numpy(dtype=np.float32)[:TOP_K]
+                baseline_signal = np.log(np.maximum(raw_mcap, 1e-8))
+            else:
+                baseline_signal = cur['score'].to_numpy(dtype=np.float32)[:TOP_K]
+            baseline_w = project_to_simplex(baseline_signal, max_weight=cfg['max_weight'])
             tilted = (np.log(baseline_w + 1e-8)
                       + cfg.get('tilt_scale', 1.0) * np.asarray(action, dtype=np.float32))
             return project_to_simplex(np.asarray(tilted, dtype=np.float64),
@@ -131,6 +138,11 @@ def main():
     exp_id = cfg.get('exp_id', Path(sys.argv[1]).stem)
     cost_bps = int(cfg['cost_bps'])
 
+    global TRAINING_ROOT, OUT_DIR
+    TRAINING_ROOT = REPO_ROOT / 'artifacts' / cfg.get('output_subdir', 'rl_round2')
+    OUT_DIR = REPO_ROOT / 'artifacts' / cfg.get('backtest_subdir', 'backtest_round2')
+    OUT_DIR.mkdir(parents=True, exist_ok=True)
+
     print(f'=== FULL-PERIOD BACKTEST: {exp_id} ===')
     print(f'training root: {TRAINING_ROOT.relative_to(REPO_ROOT)}/')
     print(f'output: {OUT_DIR.relative_to(REPO_ROOT)}/')
@@ -139,7 +151,7 @@ def main():
     ppo_all_rets, ppo_all_turn, ppo_dates = [], [], []
     sp_all_rets,  sp_all_turn,  sp_dates  = [], [], []
 
-    for walk_id in range(1, 17):
+    for walk_id in range(1, 18):
         test_year = 2009 + walk_id - 1
         sb_path = SCOREBOARD_ROOT / f'walk-{walk_id:03d}' / 'scoreboard.parquet'
         if not sb_path.exists():

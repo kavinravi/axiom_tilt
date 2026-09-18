@@ -102,6 +102,7 @@ class PortfolioEnv(gym.Env):
         action_high: float = 5.0,
         score_bias: float = 0.0,
         baseline_anchor: bool = False,
+        baseline_type: str = 'score',
         tilt_scale: float = 1.0,
         include_portfolio_state: bool = False,
         history_len: int = 4,
@@ -129,6 +130,13 @@ class PortfolioEnv(gym.Env):
         # baseline_anchor: when True, treat action as a log-tilt added to log(score_prop_weights).
         # action=0 → exactly Score-Prop weights. PPO learns deviations from baseline, not absolute weights.
         self.baseline_anchor = bool(baseline_anchor)
+        # baseline_type controls what signal is softmaxed to form the baseline weights:
+        #   'score' (default) : softmax(score), the long-standing ScoreProp baseline.
+        #   'mcap'           : softmax(log(mcap)) → mcap-proportional, capped at max_weight.
+        #                       Requires the scoreboard to carry an `mcap` column.
+        self.baseline_type = str(baseline_type)
+        if self.baseline_type not in ('score', 'mcap'):
+            raise ValueError(f"baseline_type must be 'score' or 'mcap', got {baseline_type!r}")
         self.tilt_scale = float(tilt_scale)
         # include_portfolio_state: extend obs with last `history_len` portfolio returns (proprioception).
         self.include_portfolio_state = bool(include_portfolio_state)
@@ -179,11 +187,19 @@ class PortfolioEnv(gym.Env):
         cur = self._by_date[self._dates[self._idx]]
         raw_scores = cur['score'].to_numpy(dtype=np.float32)[:self.top_k]
 
-        # Compute Score-Prop baseline weights (used for tilt-anchor and ir_vs_baseline reward).
+        # Compute baseline weights (used for tilt-anchor and ir_vs_baseline reward).
         # Only call if needed — cheap but adds a softmax + water-fill per step.
+        # baseline_type='score' uses softmax(score); 'mcap' uses softmax(log(mcap)).
         need_baseline = self.baseline_anchor or self.reward_type == 'ir_vs_baseline'
-        baseline_weights = (project_to_simplex(raw_scores, max_weight=self.max_weight)
-                            if need_baseline else None)
+        if need_baseline:
+            if self.baseline_type == 'mcap':
+                raw_mcap = cur['mcap'].to_numpy(dtype=np.float32)[:self.top_k]
+                baseline_signal = np.log(np.maximum(raw_mcap, 1e-8))
+            else:
+                baseline_signal = raw_scores
+            baseline_weights = project_to_simplex(baseline_signal, max_weight=self.max_weight)
+        else:
+            baseline_weights = None
 
         if self.score_bias > 0:
             action = np.asarray(action, dtype=np.float32) + self.score_bias * raw_scores

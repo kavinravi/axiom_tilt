@@ -19,13 +19,13 @@
       "n_train_rows": 90830,
       "n_val_rows": 16041,
       "n_test_rows": 15948,
-      "best_iteration": 31,
-      "val_ndcg_at_30": 0.23315809551723857,
-      "test_rank_ic_mean": 0.02622435311678585,
-      "test_rank_ic_ir": 0.1312718798617959,
-      "test_decile_spread_bps": 154.2632529229837,
-      "test_hit_rate": 0.6122448979591837,
-      "test_top_k_jaccard": 0.7556652173064898,
+      "best_iteration": 246,
+      "val_ndcg_at_30": 0.219628539413783,
+      "test_rank_ic_mean": 0.040948804005199194,
+      "test_rank_ic_ir": 0.21020671652709358,
+      "test_decile_spread_bps": 199.84073375347327,
+      "test_hit_rate": 0.6530612244897959,
+      "test_top_k_jaccard": 0.7577776103099433,
       "passed_sanity": true
     },
     {
@@ -460,6 +460,35 @@
       "test_decile_spread_bps": 3.4300533640962354,
       "test_hit_rate": 0.5,
       "test_top_k_jaccard": 0.6391715069607279,
+      "passed_sanity": false,
+      "hps_frozen_from_walk_1": true
+    },
+    {
+      "walk_id": 17,
+      "train_window": [
+        "2002-01-01",
+        "2023-12-31"
+      ],
+      "val_window": [
+        "2024-01-01",
+        "2024-12-31"
+      ],
+      "test_window": [
+        "2025-01-01",
+        "2025-12-31"
+      ],
+      "n_features": 191,
+      "n_pca": 79,
+      "n_train_rows": 406029,
+      "n_val_rows": 23884,
+      "n_test_rows": 22430,
+      "best_iteration": 129,
+      "val_ndcg_at_30": 0.22909618491514067,
+      "test_rank_ic_mean": -0.006997159775782158,
+      "test_rank_ic_ir": -0.05375047332438549,
+      "test_decile_spread_bps": -21.059808802221884,
+      "test_hit_rate": 0.4489795918367347,
+      "test_top_k_jaccard": 0.6364637225619728,
       "passed_sanity": false,
       "hps_frozen_from_walk_1": true
     }
