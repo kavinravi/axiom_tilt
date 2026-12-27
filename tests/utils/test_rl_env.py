@@ -133,3 +133,22 @@ def test_portfolio_env_passes_sb3_check_env():
     sb = _make_synthetic_scoreboard(n_friday=10)
     env = PortfolioEnv(scoreboard=sb, top_k=30, episode_length=3, cost_bps=5.0)
     check_env(env, warn=True)  # raises on incompatibility
+
+
+def test_env_and_backtest_agree_with_reordering_and_forced_sales():
+    from src.utils.backtest import run_strategy
+    sb = _make_synthetic_scoreboard(n_friday=3, top_k=2)
+    sb['permno'] = [1, 2, 3, 2, 2, 3]
+    sb['score'] = [1., 0.] * 3
+    sb['fwd_ret_5d'] = [1., 0., 0., 0., 0., 0.]
+    env = PortfolioEnv(sb, top_k=2, max_weight=1., episode_length=3, cost_bps=5.)
+    env.reset(seed=0)
+    trades, returns = [], []
+    for _ in range(3):
+        _, _, _, _, info = env.step(np.zeros(2))
+        trades.append(info['trade_amount'])
+        returns.append(info['portfolio_return'])
+    by = dict(tuple(sb.groupby('date')))
+    r, t = run_strategy(sorted(by), by, lambda *_: np.array([.5, .5]))
+    np.testing.assert_allclose(trades, t, atol=1e-7)
+    np.testing.assert_allclose(returns, r, atol=1e-7)

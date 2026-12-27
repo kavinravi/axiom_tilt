@@ -1,0 +1,24 @@
+\begin{table}[ht]\centering\small
+\caption{Portfolio results for 2010--2024 at 5 bps per dollar traded, with orders executed at the close of the next session. PPO Sharpe entries give the mean $\pm$ sample standard deviation over five seeds; CAGR and turnover are seed means. Weekly turnover counts purchases and sales relative to pretrade equity. ETF returns use adjusted closes.}
+\label{tab:portfolio}
+\begin{tabular}{lrrr}\toprule Strategy & Sharpe & CAGR & Turnover \\ \midrule
+PPO, text & 0.753 $\pm$ 0.061 & 20.2\% & 0.720 \\
+Score-Prop, text & 0.750 & 18.7\% & 0.512 \\
+EW-Top30, text & 0.710 & 16.7\% & 0.488 \\
+PPO, no text & 0.599 $\pm$ 0.052 & 15.1\% & 0.630 \\
+Score-Prop, no text & 0.664 & 16.5\% & 0.442 \\
+EW-Top30, no text & 0.635 & 14.9\% & 0.436 \\
+60/40, text EW-Top30 + IEF & 0.797 & 11.9\% & 0.300 \\
+SPY & 0.883 & 13.9\% & 0.000 \\
+RSP & 0.742 & 12.3\% & 0.000 \\
+\bottomrule\end{tabular}\end{table}
+\begin{table}[ht]\centering\small
+\caption{Paired Sharpe differences and pointwise 95\% percentile intervals. The stationary bootstrap uses 5,000 draws, eight-week mean blocks, and matched seed resampling. Reported $p$-values apply Holm adjustment to these five comparisons.}
+\label{tab:paired}
+\begin{tabular}{lrrr}\toprule Comparison & $\Delta$ Sharpe & 95\% CI & Adjusted $p$ \\ \midrule
+PPO $-$ Score-Prop, text & +0.004 & [-0.131, +0.123] & 0.958 \\
+PPO $-$ Score-Prop, no text & -0.065 & [-0.216, +0.048] & 0.676 \\
+PPO, text $-$ no text & +0.154 & [-0.046, +0.360] & 0.676 \\
+Score-Prop, text $-$ no text & +0.086 & [-0.029, +0.205] & 0.676 \\
+EW-Top30, text $-$ no text & +0.075 & [-0.033, +0.181] & 0.676 \\
+\bottomrule\end{tabular}\end{table}

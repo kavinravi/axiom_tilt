@@ -1,4 +1,4 @@
-model_name: ProsusAI/finbert
+model_name: yiyanghkust/finbert-pretrain
 representation: cls
 weekly_aggregation: mean
 chunk_long_documents: true

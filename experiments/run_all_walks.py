@@ -12,6 +12,10 @@ usage: python experiments/run_all_walks.py <config.json> [walk_start] [walk_end]
 """
 from __future__ import annotations
 
+# torch 2.13 + tensorboard: importing torch.utils.tensorboard (which SB3 does) before
+# torch._dynamo segfaults at optimizer construction. Import dynamo first.
+import torch._dynamo  # noqa: F401,E402
+
 import json
 import sys
 import time
@@ -24,11 +28,16 @@ import numpy as np
 import pandas as pd
 from stable_baselines3 import PPO, SAC
 from stable_baselines3.common.callbacks import (
-    CheckpointCallback, EvalCallback, ProgressBarCallback,
+    BaseCallback, CheckpointCallback, EvalCallback, ProgressBarCallback,
 )
 from stable_baselines3.common.monitor import Monitor
 from stable_baselines3.common.vec_env import DummyVecEnv, VecNormalize
 
+# Run as `python experiments/<script>.py`: put the repo root first on sys.path so `src` is THIS
+# checkout, not an editable install of another project that also has a `src` package.
+import sys as _sys
+from pathlib import Path as _Path
+_sys.path.insert(0, str(_Path(__file__).resolve().parents[1]))
 from src.utils.io import repo_root
 from src.utils.rl_env import PortfolioEnv
 
@@ -36,6 +45,14 @@ REPO_ROOT = repo_root()
 # OUT_ROOT is set in main() from cfg['output_subdir'] (default 'rl_round2' for back-compat).
 OUT_ROOT = REPO_ROOT / 'artifacts' / 'rl_round2'
 TOP_K = 30
+
+
+class SaveBestNormalization(BaseCallback):
+    """Save the observation statistics paired with the new best policy."""
+    def _on_step(self):
+        self.model.get_vec_normalize_env().save(
+            str(Path(self.parent.best_model_save_path) / 'vec_normalize.pkl'))
+        return True
 
 
 def walk_windows(walk_id: int):
@@ -74,13 +91,16 @@ def train_walk(walk_id: int, cfg: dict) -> dict:
     (out_dir / 'ckpts').mkdir(exist_ok=True)
     (out_dir / 'tb').mkdir(exist_ok=True)
 
-    if (out_dir / 'final_policy.zip').exists():
+    if (out_dir / 'training_metrics.json').exists():
         existing = json.loads((out_dir / 'training_metrics.json').read_text())
+        if existing.get('accounting_version') != 2:
+            raise ValueError('Legacy run: use a new output_subdir for corrected accounting')
         print(f'walk {walk_id}: exists, skipping')
         return existing
 
     tr_s, tr_e, vl_s, vl_e = walk_windows(walk_id)
-    sb_path = REPO_ROOT / 'artifacts' / 'rl' / f'walk-{walk_id:03d}' / 'scoreboard.parquet'
+    sb_path = (REPO_ROOT / 'artifacts' / cfg.get('scoreboard_root', 'rl')
+               / f'walk-{walk_id:03d}' / 'scoreboard.parquet')
     sb = pd.read_parquet(sb_path)
     sb['date'] = pd.to_datetime(sb['date'])
     sb_tr = sb[(sb['date'] >= tr_s) & (sb['date'] <= tr_e)].copy()
@@ -92,13 +112,16 @@ def train_walk(walk_id: int, cfg: dict) -> dict:
     n_envs = cfg.get('n_envs', 4)
     train_vec = DummyVecEnv([make_env_fn(sb_tr, cfg, seed + i) for i in range(n_envs)])
     train_vec = VecNormalize(train_vec, norm_obs=True, norm_reward=False, clip_obs=10.0)
-    val_vec = DummyVecEnv([make_env_fn(sb_vl, cfg, seed + 1000)])
+    val_cfg = dict(cfg, reward_type='return_only', episode_length=sb_vl['date'].nunique(),
+                   cost_anneal_episodes=0)
+    val_vec = DummyVecEnv([make_env_fn(sb_vl, val_cfg, seed + 1000)])
     val_vec = VecNormalize(val_vec, norm_obs=True, norm_reward=False, clip_obs=10.0,
                            training=False)
 
     eval_cb = EvalCallback(val_vec, best_model_save_path=str(out_dir),
                            log_path=str(out_dir),
                            eval_freq=max(cfg.get('eval_freq', 10_000) // n_envs, 1),
+                           callback_on_new_best=SaveBestNormalization(),
                            n_eval_episodes=1, deterministic=True)
     ckpt_cb = CheckpointCallback(save_freq=max(200_000 // n_envs, 1),
                                  save_path=str(out_dir / 'ckpts'), name_prefix='ppo')
@@ -141,15 +164,19 @@ def train_walk(walk_id: int, cfg: dict) -> dict:
     elapsed = time.time() - t0
 
     model.save(out_dir / 'final_policy')
-    train_vec.save(str(out_dir / 'vec_normalize.pkl'))
+    train_vec.save(str(out_dir / 'final_vec_normalize.pkl'))
 
     metrics = {
+        'accounting_version': 2,
+        'checkpoint_selection': 'sum of net returns over full validation year',
         'walk_id': walk_id, 'cost_bps': cost_bps,
         'total_timesteps': cfg['total_timesteps'], 'n_envs': n_envs,
         'wall_time_sec': elapsed, 'wall_time_hr': elapsed / 3600.0,
         'best_val_mean_reward': float(eval_cb.best_mean_reward),
     }
     (out_dir / 'training_metrics.json').write_text(json.dumps(metrics, indent=2))
+    train_vec.close()
+    val_vec.close()
     print(f'  walk {walk_id}: done; wall={elapsed/60:.1f}m; '
           f'best_val_mean_reward={metrics["best_val_mean_reward"]:.4f}')
     return metrics

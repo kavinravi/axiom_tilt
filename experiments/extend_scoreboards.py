@@ -23,6 +23,11 @@ import joblib
 import numpy as np
 import pandas as pd
 
+# Run as `python experiments/<script>.py`: put the repo root first on sys.path so `src` is THIS
+# checkout, not an editable install of another project that also has a `src` package.
+import sys as _sys
+from pathlib import Path as _Path
+_sys.path.insert(0, str(_Path(__file__).resolve().parents[1]))
 from src.utils.io import processed_dir, repo_root
 from src.utils.ranker import friday_only, load_walk_pca, project_text_to_pca
 from src.utils.rl_env import build_scoreboard_from_scored_panel

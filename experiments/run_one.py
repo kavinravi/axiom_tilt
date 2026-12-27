@@ -4,6 +4,8 @@ compact summary at end. Logs to experiments/results.tsv (tab-separated).
 """
 from __future__ import annotations
 
+raise RuntimeError("Historical evaluation entry point: use experiments/run_revision.py and paper/scripts/revision_stats.py; legacy artifacts use invalid positional turnover.")
+
 import json
 import os
 import sys
@@ -27,6 +29,7 @@ from src.utils.io import repo_root
 from src.utils.rl_env import PortfolioEnv, project_to_simplex
 from src.utils.backtest import (
     compute_strategy_metrics,
+    run_strategy,
     score_proportional_weights,
 )
 
@@ -185,18 +188,7 @@ def backtest_against_score_prop(cfg: dict, out_dir: Path) -> dict:
     vec.norm_reward = False
 
     def _runner(weight_fn):
-        prev_w = np.full(TOP_K, 1.0 / TOP_K, dtype=np.float32)
-        last_ret = 0.0
-        rets, turn = [], []
-        for date in dates:
-            cur = by_date[date]
-            new_w = weight_fn(date, cur, prev_w, last_ret)
-            rs = np.nan_to_num(cur['fwd_ret_5d'].to_numpy(dtype=np.float32)[:TOP_K], nan=0.0)
-            r = float(np.dot(new_w, rs))
-            t = float(np.abs(new_w - prev_w).sum())
-            rets.append(r); turn.append(t)
-            prev_w = new_w; last_ret = r
-        return np.array(rets), np.array(turn)
+        return run_strategy(dates, by_date, weight_fn)
 
     def _ppo_fn(date, cur, prev_w, last_ret):
         tmp = PortfolioEnv(**env_kwargs)

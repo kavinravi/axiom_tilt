@@ -1,0 +1,75 @@
+\section{Metric definitions}
+\label{app:metrics}
+
+For weekly net returns $R_t$, CAGR is
+$A=(\prod_t(1+R_t))^{52/n}-1$ and annualized volatility is
+$\sigma=\sqrt{52}\,\mathrm{sd}(R)$ using the sample standard deviation, so that
+Sharpe is $52\bar R/\sigma$. Sortino uses target return zero and denominator
+$\sqrt{52\,n^{-1}\sum_t\min(R_t,0)^2}$, where the average includes all weeks.
+Maximum drawdown includes initial equity $E_0=1$ in its running maximum,
+Calmar is $A/|\mathrm{MDD}|$, and hit rate is the fraction of positive weeks.
+We define turnover as total purchases plus sales divided by pretrade equity,
+with stock identifiers aligned across weeks and no factor of one half applied.
+
+\section{Hyperparameters}
+\label{app:hparams}
+
+\begin{table}[ht]
+  \centering
+  \caption{Ranker (LightGBM LambdaRank). Search ranges are the Optuna space on walk 1
+  (15 TPE trials, median pruner, objective validation NDCG@30); the chosen values are frozen
+  for walks 2--16. Boosting rounds are chosen by early stopping (patience 50) on each walk.}
+  \small
+  \begin{tabular}{lll}
+    \toprule
+    Parameter & Search range & With-text / no-text \\
+    \midrule
+    \texttt{num\_leaves} & 15--127 & 17 / 57 \\
+    \texttt{learning\_rate} & 0.01--0.1 (log) & 0.037 / 0.089 \\
+    \texttt{min\_data\_in\_leaf} & 20--200 & 86 / 152 \\
+    \texttt{feature\_fraction} & 0.6--1.0 & 0.74 / 0.84 \\
+    \texttt{bagging\_fraction} & 0.6--1.0 & 0.84 / 0.66 \\
+    \texttt{lambda\_l2} & 0--5 & 3.45 / 0.78 \\
+    \texttt{n\_estimators} (max) & 2000 & early stopped (246 / 31 on walk 1) \\
+    Label buckets & -- & 32 \\
+    Features (walk 1) & -- & 190 / 108 \\
+    \bottomrule
+  \end{tabular}
+\end{table}
+
+\begin{table}[ht]
+  \centering
+  \caption{Allocator (PPO, Stable-Baselines3 2.8). Identical for the with-text and no-text
+  runs.}
+  \small
+  \begin{tabular}{ll}
+    \toprule
+    Parameter & Value \\
+    \midrule
+    Action & $[-5,5]^{30}$, log-tilt on \SP{} (Eq.~\ref{eq:tilt}), tilt scale 1.0 \\
+    Observation & 214-dim, VecNormalize (clip 10) \\
+    Reward & rolling Sharpe of excess return vs equal weight, window 16, minus cost \\
+    Episode length & 104 Friday observations, random training start \\
+    Max weight & 1.0 (no cap) \\
+    Cost & 5\bps{} per dollar traded \\
+    Policy network & MLP $[128, 64]$, tanh \\
+    Learning rate & $10^{-4}$ \\
+    \texttt{n\_steps} / batch & 2048 / 64 \\
+    Epochs per update & 5 \\
+    Clip range / target KL & 0.15 / 0.03 \\
+    Entropy / value coefficients & 0.02 / 0.5 \\
+    $\gamma$ / GAE $\lambda$ & 0.99 / 0.95 \\
+    Max gradient norm & 0.5 \\
+    Parallel environments & 4 \\
+    Total steps per walk & $10^{6}$ \\
+    Checkpoint selection & best sum of full validation-year net returns, evaluated every $10^{4}$ steps \\
+    Seeds & 42--46 \\
+    \bottomrule
+  \end{tabular}
+\end{table}
+
+\paragraph{Software.}
+The PPO runs use Python 3.12, Stable-Baselines3 2.8.0, PyTorch 2.13.0,
+Transformers 5.15.0, LightGBM 4.6.0, and NumPy 2.3.5.
+PPO runs on CPU; encoder evaluation uses one NVIDIA RTX 5090 with bf16.
+The historical encoder checkpoint was trained with Transformers 4.57 and PyTorch 2.9.

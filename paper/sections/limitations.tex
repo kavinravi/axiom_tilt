@@ -1,0 +1,39 @@
+\section{Limitations}
+\label{sec:limitations}
+
+\paragraph{Historical selection and training.}
+Configuration 038 was selected using 2009 performance, and omitting that year
+from the reported statistics leaves the influence of earlier research decisions
+unresolved. The results also depend on how the policies were trained, namely
+with the original five-observation returns and label-availability filter. We
+changed test-time eligibility and execution while keeping the policies fixed;
+policies trained with calendar-aligned rewards could behave differently.
+
+\paragraph{Encoder exposure.}
+The original MLM split assigned chunks randomly, so passages from one filing
+could enter both training and validation. Beyond that, the training notebook
+enumerated cleaned filings without a date filter, the available index extends
+through 2025, and no accession-level training manifest survives, which means we
+cannot rule out exposure to downstream test-year filings. A pre-2009 cutoff for
+continued pretraining alone would not fix this, since the base FinBERT model
+also used later financial documents. As for attribution, the
+300-filing diagnostic measures corpus fit with unknown overlap, and the
+portfolio experiment does not separate continued pretraining from the choice of
+embeddings, pooling, or filing metadata.
+
+\paragraph{Coverage, execution, and reproduction.}
+Missing fundamentals remove about 300 historical constituents, mainly older
+delisted companies, which makes the resulting universe less representative in
+early years. Next-session execution allows more time for inputs to arrive, but
+the data still lack verified historical vendor vintages and exact filing
+acceptance times. A constant cost per dollar traded omits account size and
+market impact. Exact reproduction of the warm-up period is limited as well,
+because the cached 2009 text scores cannot be regenerated with the current
+walk-1 artifacts.
+
+\paragraph{Uncertainty.}
+Five seeds measure training variability within one configuration and one market
+history. The stationary bootstrap approximates dependence through resampled
+blocks, an approximation that may be poor across market regimes. Because the
+intervals include economically relevant gains as well as losses, failure to
+reject a zero difference does not establish equivalence.

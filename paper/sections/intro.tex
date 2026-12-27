@@ -1,0 +1,43 @@
+\section{Introduction}
+
+A stock ranker orders investment candidates, but it does not say how much of
+each to hold. Equal weighting, the simplest answer, gives every selected stock
+the same allocation, and a score-based rule goes one step further by assigning
+larger positions to stocks with higher scores. Neither rule looks at the
+portfolio already in place. A learned policy can use the current holdings when
+it sets new weights, which matters because trading costs depend on the
+positions already held. We ask whether this additional decision model improves
+after-cost performance.
+
+Financial text is a second place to look for improvement. News and corporate
+disclosures contain information about returns
+\citep{loughran2011liability,ke2019text}, and financial language models supply
+representations of those documents \citep{yang2020finbert,wu2023bloomberggpt}.
+What such representations are worth to a trading strategy depends on the trades
+they lead to and the costs of those trades, as well as on predictive accuracy.
+For text features and reinforcement learning alike, any benefit has to be shown
+against simpler alternatives on the same data. Historical samples make that
+hard, because model selection and sampling variation can obscure small
+differences \citep{bai2024rlfinance}.
+
+Our system uses LightGBM to rank historical S\&P~500 constituents with available
+fundamentals. In the text version, the ranker also takes SEC filing embeddings
+from a FinBERT model that received continued masked-language-model pretraining.
+Each week the ranker selects thirty stocks, and we compare three ways of
+weighting them: equal weights, a softmax of the ranker scores (the rule we call
+\SP), and PPO \citep{schulman2017ppo}. PPO learns log-weight adjustments to
+\SP, applying residual policy learning \citep{silver2018residual} to
+allocation. A second set of rankers omits all text features. The PPO
+comparison, made on a fixed candidate set, is thereby kept separate from the
+comparison between text and no-text selection.
+
+Across five PPO seeds evaluated over 2010--2024, text PPO has a mean Sharpe
+ratio of 0.753 and \SP{} one of 0.750, with PPO incurring the higher turnover.
+The paired
+interval is too wide to establish either an improvement or equivalence, and the
+text effects are similarly uncertain. The PPO comparison stays statistically
+insignificant under daily accounting, under delayed execution, and at higher
+transaction costs. All of these estimates describe the selected models on one
+historical sample. Configuration selection used 2009 performance, the encoder
+has no verified training cutoff, and missing fundamentals exclude many earlier
+constituents; Section~\ref{sec:limitations} examines those restrictions.

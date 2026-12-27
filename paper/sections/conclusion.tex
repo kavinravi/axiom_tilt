@@ -1,0 +1,17 @@
+\section{Conclusion}
+\label{sec:conclusion}
+
+For the models studied here, learning allocation weights with PPO provides no
+statistically significant Sharpe improvement over a softmax of ranker scores.
+With text features the estimated difference is 0.004, while PPO's turnover is
+about 41\% higher, and the cost sensitivity makes that additional trading
+consequential: at 10 and 20 bps, the deterministic rule has the higher Sharpe
+estimate. We take these results as support for including a score-based rule
+whenever a learned allocator is assessed for added value.
+
+The text comparison remains inconclusive, since its positive estimates have
+wide intervals and the experiment combines embeddings with filing metadata.
+Nor, given the unknown encoder training dates, can these backtests be treated
+as evidence that the text model could have been used at the time. Establishing
+that claim would require a model with documented training data and evaluation
+after that cutoff.

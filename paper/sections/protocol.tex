@@ -1,0 +1,59 @@
+\section{Experimental protocol}
+\label{sec:protocol}
+
+\paragraph{Annual splits and model selection.}
+For walk $n$, the ranker and allocator train on 2002 through $2006+n$, validate
+on $2007+n$, and test on $2008+n$, so that sixteen walks cover 2009--2024. The
+allocator configuration comes from an earlier search that evaluated
+approximately forty configurations on 2009. We keep configuration 038 and fix
+its parameters for all five seeds, and because 2009 informed that choice we
+exclude the year from the primary statistics. Within each walk, we choose the
+policy checkpoint with the largest sum of net validation-year returns and save
+its matching observation-normalization statistics. Validation uses the full
+year with a fixed start.
+
+\paragraph{Comparisons.}
+Within each text condition, PPO, \SP, and EW-Top30 use the same candidate set;
+EW-Top30 gives each candidate equal weight. We also evaluate SPY, RSP, and a
+portfolio with 60\% in text EW-Top30 and 40\% in IEF. Both components of that
+portfolio incur trading costs. The primary cost is 5 bps per dollar traded, and
+the cost sensitivity analysis applies 10 and 20 bps to the same positions. Holdings
+continue from 2009, but reported returns start on the first trading day of 2010
+and end on December 27, 2024, a total of 782 calendar weeks.
+
+\paragraph{Holding periods and execution.}
+Signal dates are not evenly spaced. The 806 dates give 805 intervals, of which
+142 differ from five trading sessions; twenty-two intervals span nine sessions
+and three span thirteen. The daily simulation retains holdings and their
+returns throughout these gaps.
+
+Friday's closing prices are inputs to the models, and the filing and macro
+records do not establish that every input was available before that close. The
+Federal Reserve schedules H.15 after the equity close, while EDGAR compiles its
+daily index at night \citep{fedh15,secaccess}. For the main results we
+therefore execute at the next session's close and keep same-close execution as
+a diagnostic. In both cases the target weights use holdings and information at
+the signal date.
+
+\paragraph{Test-time eligibility.}
+The historical scoreboards exclude stocks without a forward-return label, a
+filter that relies on information from after the signal date. For the main
+evaluation we remove it and instead require a valid quote on the signal date.
+Re-scoring under this rule restores 58 candidate entries in each text condition
+over 2010--2024. Scores on overlapping candidates match the cached values.
+The 2009 warm-up is the exception: it uses its original candidates because the
+current walk-1 text ranker does not reproduce its cached scores. Training
+labels and selected checkpoints are held fixed throughout these checks. The
+evaluation thus tests existing policies under revised trading and eligibility
+rules, without retraining or selecting models from the follow-up results.
+
+\paragraph{Seeds and statistical comparisons.}
+We pair seeds 42--46 between text and no-text conditions. Metrics are
+calculated for each run first, and only then summarized by their mean and
+sample standard deviation. For each paired comparison, a stationary bootstrap
+jointly resamples time blocks and matched seed pairs and recalculates the mean
+of the individual Sharpe differences; we use 5,000 draws with a mean block
+length of eight weeks. Intervals are pointwise 95\% percentile intervals, and
+approximate two-sided tests center the bootstrap differences at the null. Holm
+adjustment covers five comparisons: PPO against \SP{} in each text condition,
+and text against no text under PPO, \SP, and equal weighting.

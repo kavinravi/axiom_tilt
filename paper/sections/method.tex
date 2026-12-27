@@ -1,0 +1,145 @@
+\section{Method}
+\label{sec:method}
+
+\subsection{Text encoder}
+\label{sec:encoder}
+
+The encoder starts from FinBERT \citep{yang2020finbert}, a BERT-base model
+\citep{devlin2019bert} with 110M parameters pretrained on financial
+communications. We continue pretraining it on the cleaned EDGAR corpus with the
+masked-language-model objective, updating all parameters. The original run
+split filings into 512-token chunks (17{,}560{,}754 for training and 924{,}251
+for validation, about 9.5 billion token positions) and trained for one epoch
+with batch size 64 and bf16, which took 274{,}387 optimizer steps.
+
+Training loss ended at 1.86 nats and validation loss at 1.82
+(Figure~\ref{fig:finbert_loss}). The validation loss does not measure
+generalization to unseen filings, because validation included chunks from
+filings that were also present in training. Both numbers are masked-token
+cross-entropies, and their exponential is not autoregressive perplexity
+\citep{salazar2020masked}. The training dates and corpus membership of this run
+are unresolved, as Section~\ref{sec:limitations} describes. For a direct
+comparison of the base and continued checkpoints, a separate diagnostic
+(Section~\ref{sec:finbert_ablation}) evaluates both on identical tokens and
+masks without updating either model.
+
+\begin{figure}[t]
+  \centering
+  \includegraphics[width=0.6\linewidth]{finbert_loss}
+  \caption{Training and validation MLM loss during one epoch of continued
+  pretraining on EDGAR, comprising 274{,}387 optimizer steps.}
+  \label{fig:finbert_loss}
+\end{figure}
+
+\paragraph{Filing and stock-day representations.}
+The encoder processes each filing in 512-token windows with a 64-token overlap,
+and the average of the \texttt{[CLS]} vectors serves as one 768-dimensional
+filing vector. For each stock and calendar day, we then average the filing
+vectors from the preceding 30 days with exponential weights and a 14-day
+half-life, forward-filling between filings. This produces 2{,}998{,}336
+stock-day vectors for 579 stocks. Three filing variables accompany them: the
+days since the last filing, the number of filings in the preceding seven days,
+and text novelty, defined as one minus the cosine similarity between the current
+stock-day vector and the vector seven calendar days earlier.
+
+\subsection{Principal components}
+\label{sec:pca}
+
+We fit PCA to the stock-day vectors in each walk's training window. On the first
+walk, 78, 145, and 211 components explain 95\%, 98\%, and 99\% of the variance,
+respectively (Figure~\ref{fig:pca}). We retain $n_{\mathrm{pca}}=79$ components,
+which explain 95.1\% on that walk, and keep that count fixed while refitting the
+basis for each later walk.
+
+\begin{figure}[t]
+  \centering
+  \includegraphics[width=0.55\linewidth]{pca_cumvar}
+  \caption{Cumulative explained variance on the first walk's training data,
+  2002--2007. Dashed lines mark 95\%, 98\%, and 99\%; the dotted line marks the
+  chosen 79 components.}
+  \label{fig:pca}
+\end{figure}
+
+\subsection{Stock ranking}
+\label{sec:ranker}
+
+LightGBM \citep{ke2017lightgbm} ranks stocks with the LambdaRank objective
+\citep{burges2010ranknet}, treating each Friday as one query group of roughly
+300--500 eligible stocks. Its inputs combine the 79 text components and three
+filing variables with macro series, Sharadar fundamentals, and CRSP price and
+volume fields. Columns with no information in the training window are removed.
+That leaves 190 features on walk 1, or 108 when all text features are omitted.
+
+For the target, each stock is assigned to one of 32 quantile buckets according
+to its forward return minus that Friday's cross-sectional mean. Forward returns
+cover the next five available stock observations in the panel, which can span
+more than five trading sessions. We tune hyperparameters once, with fifteen
+Optuna trials \citep{akiba2019optuna} on the first walk and 2008 validation
+NDCG@30 as the objective. The resulting parameters stay fixed for walks 2--16,
+apart from the number of boosting rounds, which early stopping selects within
+each walk. Appendix~\ref{app:hparams} lists the search ranges and settings.
+
+Mean annual Spearman rank IC over the sixteen test years is 0.0042 with text
+and 0.0036 without text, and the text ranker's IC is positive in ten years and
+negative in six (Figure~\ref{fig:ic}). Excluding 2009 reduces these means to
+0.0017 and 0.0016. By these diagnostics, predicted order and realized returns
+have little average association.
+
+\begin{figure}[t]
+  \centering
+  \includegraphics[width=0.75\linewidth]{rank_ic_per_walk}
+  \caption{Mean test-year Spearman rank IC for the text ranker.}
+  \label{fig:ic}
+\end{figure}
+
+\subsection{Allocation}
+\label{sec:allocator}
+
+\paragraph{Reference rule and PPO action.}
+For scores $s_t\in\mathbb{R}^{K}$ on the selected stocks, \SP{} assigns
+\begin{equation}
+  w^{\mathrm{SP}}_t = \operatorname{softmax}(s_t).
+  \label{eq:scoreprop}
+\end{equation}
+PPO outputs $a_t\in[-5,5]^{K}$ and sets
+\begin{equation}
+  w_t = \operatorname{softmax}\bigl(\log w^{\mathrm{SP}}_t + a_t\bigr).
+  \label{eq:tilt}
+\end{equation}
+A zero action recovers \SP, and there is no additional position cap. This
+parameterization keeps \SP{} available to the policy but provides no performance
+guarantee on its own, because the trained policy's performance depends on the
+actions it takes.
+
+\paragraph{Observation.}
+The state has 214 dimensions: 30 drifted portfolio weights, 30 ranker scores,
+150 stock-feature values, three macro values, and the portfolio return since
+the preceding signal. The five stock features are payout ratio, dividend cash
+flow, daily low, SG\&A, and retained earnings, selected by walk-1 ranker gain,
+and the macro values are VIX, the 10-year yield, and the 10-year minus 2-year
+yield spread. Scores and stock features are z-scored within each date. On top
+of this, VecNormalize standardizes observations with running statistics during
+training and freezes those statistics for evaluation.
+
+\paragraph{Reward and training.}
+Training uses the historical five-observation returns $r_t$. Define the excess
+return over equal weighting as
+$e_t=w_t^\top r_t-\frac{1}{K}\mathbf{1}^\top r_t$, and let
+$\mathrm{cost}_t$ be five basis points times turnover. With a window of $W=16$
+steps, the reward is
+\begin{equation}
+  \rho_t = \frac{\operatorname{mean}(e_{t-W+1{:}t})}{\operatorname{std}(e_{t-W+1{:}t})+10^{-6}} - \mathrm{cost}_t .
+  \label{eq:reward}
+\end{equation}
+When fewer than $W$ observations have elapsed the calculation uses those
+available, and the standard deviation takes denominator $n$. The first-step
+reward is $e_t-\mathrm{cost}_t$.
+
+An episode starts at a random training date and lasts 104 available Friday
+observations, during which holdings drift with returns and changes in candidate
+membership incur forced-sale costs. We train PPO \citep{schulman2017ppo} in
+Stable-Baselines3 \citep{raffin2021sb3} for one million environment steps per
+walk, using four parallel environments and an MLP with layers $[128,64]$.
+Text and no-text runs share these settings and the remaining ones listed in
+Appendix~\ref{app:hparams}. Checkpoint selection follows
+Section~\ref{sec:protocol}.

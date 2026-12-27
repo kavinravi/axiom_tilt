@@ -1,0 +1,84 @@
+% =====================================================================
+%  Axiom Tilt -- anonymous TMLR manuscript
+%  Build:  latexmk -pdf main.tex      (or: tectonic main.tex)
+% =====================================================================
+\documentclass[10pt]{article}
+\usepackage{tmlr}
+
+% ---------- packages ----------
+\usepackage[utf8]{inputenc}
+\usepackage[T1]{fontenc}
+\usepackage{lmodern}
+\usepackage{microtype}
+\usepackage{amsmath,amssymb}
+\usepackage{booktabs}
+\usepackage{multirow}
+\usepackage{graphicx}
+\usepackage{caption}
+\usepackage{subcaption}
+\usepackage{xcolor}
+\usepackage{url}
+\usepackage[colorlinks=true,linkcolor=blue!60!black,citecolor=blue!60!black,urlcolor=blue!60!black]{hyperref}
+
+% Editorial TODO markers. Switch to [disable] for the submitted version.
+% \usepackage[colorinlistoftodos,textwidth=0.9\linewidth]{todonotes}   % working build: show TODO boxes
+\usepackage[disable]{todonotes}
+
+\graphicspath{{figures/}}
+\captionsetup{font=small,labelfont=bf}
+
+% ---------- macros ----------
+\newcommand{\SP}{Score-Prop}
+\newcommand{\EW}{EW-Top30}
+\newcommand{\PPO}{PPO}
+\newcommand{\bps}{\,bps}
+\newcommand{\todoexp}[1]{\todo[inline,color=orange!30]{EXPERIMENT NEEDED: #1}}
+\newcommand{\todoed}[1]{\todo[inline,color=yellow!40]{EDIT: #1}}
+
+% ---------- title ----------
+\title{Axiom Tilt: Evaluating Reinforcement Learning and\\ Domain-Adapted Text Features for Portfolio Allocation}
+
+\author{}
+\date{}
+\hypersetup{pdfauthor={},pdfsubject={}}
+
+\begin{document}
+\maketitle
+
+\begin{abstract}
+\input{sections/abstract}
+\end{abstract}
+
+\input{sections/intro}
+\input{sections/related}
+\input{sections/problem}
+\input{sections/data}
+\input{sections/method}
+\input{sections/protocol}
+\input{sections/results}
+\input{sections/limitations}
+\input{sections/conclusion}
+
+\section*{Data and code availability}
+The archive includes preprocessing notebooks, configurations, training and
+backtest code, and aggregate returns for each seed, together with recorded
+dependency versions and checkpoint hashes. Its reporting script regenerates the
+portfolio tables without licensed data or model checkpoints. Re-running the
+full pipeline is more demanding, since it requires the original model binaries
+and licensed CRSP and Sharadar inputs, which are excluded from the archive.
+EDGAR and FRED are public sources.
+
+\section*{Broader impact}
+Backtests with incomplete historical data or retrospective model selection can
+overstate investment performance, and both conditions apply to this study.
+Before this system could be used to manage capital, data availability and
+execution costs would have to be tested prospectively.
+
+\bibliographystyle{tmlr}
+\bibliography{refs}
+
+\clearpage
+\appendix
+\input{sections/appendix}
+
+\end{document}

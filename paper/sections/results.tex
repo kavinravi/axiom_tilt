@@ -1,0 +1,76 @@
+\section{Results}
+\label{sec:results}
+
+\subsection{Portfolio returns and trading}
+\label{sec:seeds}
+Table~\ref{tab:portfolio} reports the 2010--2024 results at 5 bps per dollar
+traded, and Table~\ref{tab:paired} the five paired comparisons. Each PPO entry
+summarizes five individual runs, whereas the other rules are deterministic
+conditional on the ranker scores.
+
+\input{sections/revision_tables}
+
+\paragraph{PPO versus \SP{} (RQ2).}
+\label{sec:rq2}
+With text, the two point estimates nearly coincide. Mean PPO Sharpe is 0.753,
+with a sample standard deviation of 0.061 across seeds, and \SP{} has Sharpe
+0.750; their paired difference of 0.004 has a 95\% interval of
+$[-0.131,\,0.123]$ and adjusted $p=0.958$. Without text the estimate goes the
+other way, with a mean Sharpe of 0.599 for PPO and 0.664 for \SP. That
+difference is $-0.065$, with interval $[-0.216,\,0.048]$ and adjusted $p=0.676$.
+Neither comparison rejects a zero difference, though both intervals remain wide
+enough to include practically relevant effects.
+
+Text PPO does have the higher CAGR, 20.2\% against 18.7\% for \SP, but it also
+trades more: weekly turnover is 0.720 against 0.512, or about 41\% more capital
+traded. Although a learned allocator can take current holdings into account,
+learning the allocation rule did not reduce trading in this experiment.
+
+\paragraph{Adding text (RQ1).}
+\label{sec:rq1}
+All three allocation rules have a higher Sharpe estimate with text than without
+it. The estimated text-minus-no-text difference is 0.154 for PPO, 0.086 for
+\SP, and 0.075 for EW-Top30, and the corresponding 95\% intervals are
+$[-0.046,\,0.360]$, $[-0.029,\,0.205]$, and $[-0.033,\,0.181]$. None of the
+three differences is statistically significant at 5\%, before or after Holm
+adjustment. Because the no-text condition removes both the embeddings and the
+filing metadata, this comparison also cannot assign the estimated effect to
+continued pretraining alone.
+
+\paragraph{ETF and mixed-asset comparisons.}
+Sharpe is 0.797 for the 60/40 portfolio, 0.883 for SPY, and 0.742 for RSP.
+These strategies hold different assets from the selected top thirty stocks, so
+we treat their performance as context for the backtest; only the PPO versus
+\SP{} comparisons keep the candidate set fixed.
+
+\subsection{Execution and cost sensitivity}
+
+Moving execution from the same close to the next session's close changes the
+Sharpe ratios of text PPO and \SP{} from 0.746 and 0.743 to 0.753 and 0.750.
+If we instead retain the original future-label eligibility filter under delayed
+execution, the two ratios are 0.789 and 0.764; removing that filter is what
+adds the 58 candidate entries per condition described in
+Section~\ref{sec:protocol}. Under each of these choices the PPO comparison is
+statistically insignificant.
+
+At 10 bps, text PPO Sharpe falls to 0.692 and \SP{} to 0.702; at 20 bps they
+fall to 0.570 and 0.608. PPO loses more ground because it trades more, so its
+performance relative to \SP{} worsens as costs rise. All of these calculations
+change execution or costs for existing policies. None involves retraining at
+the new settings.
+
+\subsection{Encoder diagnostic}
+\label{sec:finbert_ablation}
+
+To compare the two encoder checkpoints, we sample 300 filings from 2009, with
+100 each of 10-K, 10-Q, and 8-K. Each filing contributes at most four chunks
+from its first 200,000 characters, with 15\% of tokens masked, and both
+checkpoints receive identical tokens and masks. Losses average over all 85,500
+masked tokens with equal weight. On this sample, masked-token cross-entropy
+falls from 5.120 nats for base FinBERT to 0.826 for the continued checkpoint,
+with lower losses for every filing type (Table~\ref{tab:encoder}). The original
+training membership is unknown, however, so the sample may overlap with
+training, and we cannot use this reduction as evidence of performance on unseen
+filings or improved portfolio returns.
+
+\input{sections/encoder_diagnostic}

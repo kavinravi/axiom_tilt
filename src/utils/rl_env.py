@@ -9,6 +9,7 @@ import gymnasium as gym
 import numpy as np
 import pandas as pd
 from gymnasium import spaces
+from src.utils.backtest import align_holdings, drift_weights
 
 
 def project_to_simplex(action: np.ndarray, max_weight: float = 0.10) -> np.ndarray:
@@ -109,7 +110,7 @@ class PortfolioEnv(gym.Env):
         cost_anneal_episodes: int = 0,
     ):
         super().__init__()
-        self.scoreboard = scoreboard.sort_values('date').reset_index(drop=True)
+        self.scoreboard = scoreboard.sort_values(['date', 'score', 'permno'], ascending=[True, False, True]).reset_index(drop=True)
         self.top_k = int(top_k)
         self.episode_length = int(episode_length)
         self.cost_bps = float(cost_bps)
@@ -145,9 +146,16 @@ class PortfolioEnv(gym.Env):
         # (counted across resets). 0 disables annealing.
         self.cost_anneal_episodes = int(cost_anneal_episodes)
 
+        self._static_obs = {}
         self._dates = np.array(sorted(self.scoreboard['date'].unique()))
         self._by_date: dict = {d: g.reset_index(drop=True)
                                for d, g in self.scoreboard.groupby('date', sort=True)}
+        for g in self._by_date.values():
+            if len(g) != self.top_k or g['permno'].duplicated().any():
+                raise ValueError('Each date must contain exactly top_k distinct stocks')
+            r = g['fwd_ret_5d'].to_numpy(dtype=float)
+            if not np.isfinite(r).all() or (r < -1).any():
+                raise ValueError('Invalid forward returns in scoreboard')
 
         # Action bounds (symmetric, finite per SB3 recommendation). Default 5.0
         # gives softmax room to concentrate ~99% on one stock; 10.0 even sharper.
@@ -166,7 +174,8 @@ class PortfolioEnv(gym.Env):
         self._idx = 0
         self._steps = 0
         self._episode_count = 0
-        self._weights = np.full(self.top_k, 1.0 / self.top_k, dtype=np.float32)
+        self._weights = np.zeros(self.top_k, dtype=np.float32)
+        self._exit_weight = 0.0
         self._last_return = 0.0
         self._return_history: list = []  # for sharpe-style reward
         self._port_return_history: list = []  # for include_portfolio_state obs
@@ -177,7 +186,8 @@ class PortfolioEnv(gym.Env):
         self._idx = int(self.np_random.integers(0, max_start + 1)) if max_start > 0 else 0
         self._steps = 0
         self._episode_count += 1
-        self._weights = np.full(self.top_k, 1.0 / self.top_k, dtype=np.float32)
+        self._weights = np.zeros(self.top_k, dtype=np.float32)
+        self._exit_weight = 0.0
         self._last_return = 0.0
         self._return_history = []
         self._port_return_history = []
@@ -219,7 +229,7 @@ class PortfolioEnv(gym.Env):
         eq_weights = np.full(self.top_k, 1.0 / self.top_k, dtype=np.float32)
         baseline_return = float(np.dot(eq_weights, rets))  # equal-weight (legacy)
         excess_return = portfolio_return - baseline_return
-        trade_amount = float(np.abs(new_weights - self._weights).sum())
+        trade_amount = float(np.abs(new_weights - self._weights).sum() + self._exit_weight)
 
         # Cost annealing: ramp 0 → cost_bps over the first `cost_anneal_episodes` resets.
         if self.cost_anneal_episodes > 0:
@@ -277,7 +287,11 @@ class PortfolioEnv(gym.Env):
         if len(self._port_return_history) > self.history_len:
             self._port_return_history = self._port_return_history[-self.history_len:]
 
-        self._weights = new_weights
+        drifted = drift_weights(new_weights, rets)
+        next_idx = min(self._idx + 1, len(self._dates) - 1)
+        next_ids = self._by_date[self._dates[next_idx]]['permno'].to_numpy()
+        self._weights, self._exit_weight = align_holdings(
+            cur['permno'].to_numpy(), drifted, next_ids)
         self._last_return = portfolio_return
         self._idx += 1
         self._steps += 1
@@ -297,22 +311,25 @@ class PortfolioEnv(gym.Env):
 
         # 1. weights (K)
         w = self._weights
-        # 2. ranker scores (K), z-scored within date
-        scores = cur['score'].to_numpy(dtype=np.float32)[:self.top_k]
-        scores = (scores - scores.mean()) / (scores.std() + 1e-8)
-        # 3. top-5 features per stock (5 * K), z-scored within date
-        feats = []
-        for col in TOP_FEATURES:
-            v = cur[col].to_numpy(dtype=np.float32)[:self.top_k]
-            v = (v - np.nanmean(v)) / (np.nanstd(v) + 1e-8)
-            feats.append(v)
-        feats = np.concatenate(feats)
-        # 4. macro (3) — same across the date's rows
-        macro = cur[MACRO_COLS].iloc[0].to_numpy(dtype=np.float32)
+        if idx not in self._static_obs:
+            # 2. ranker scores (K), z-scored within date
+            scores = cur['score'].to_numpy(dtype=np.float32)[:self.top_k]
+            scores = (scores - scores.mean()) / (scores.std() + 1e-8)
+            # 3. top-5 features per stock (5 * K), z-scored within date
+            feats = []
+            for col in TOP_FEATURES:
+                v = cur[col].to_numpy(dtype=np.float32)[:self.top_k]
+                v = (v - np.nanmean(v)) / (np.nanstd(v) + 1e-8)
+                feats.append(v)
+            feats = np.concatenate(feats)
+            # 4. macro (3) — same across the date's rows
+            macro = cur[MACRO_COLS].iloc[0].to_numpy(dtype=np.float32)
+            self._static_obs[idx] = np.concatenate([scores, feats, macro])
+        static = self._static_obs[idx]
         # 5. recent portfolio return (1)
         recent = np.array([self._last_return], dtype=np.float32)
 
-        parts = [w, scores, feats, macro, recent]
+        parts = [w, static, recent]
 
         # 6. (optional) last `history_len` portfolio returns, oldest-first, zero-padded.
         if self.include_portfolio_state:

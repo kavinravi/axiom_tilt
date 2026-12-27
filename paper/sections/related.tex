@@ -1,0 +1,53 @@
+\section{Related work}
+\label{sec:related}
+
+\paragraph{Portfolio allocation with reinforcement learning.}
+\citet{moody2001learning} optimized differential Sharpe ratios through recurrent
+reinforcement learning, and later approaches combined deep representations with
+direct reinforcement \citep{deng2016deep}, used ensembles of identical evaluators
+for cryptocurrency portfolios \citep{jiang2017deep}, and provided reusable
+trading environments in FinRL \citep{liu2020finrl}.
+\citet{cong2021alphaportfolio} construct portfolios with a transformer policy
+and interpret it through polynomial surrogates. In our setting the allocator
+operates on thirty stocks that a supervised ranker has already selected, so the
+relevant comparison is with a fixed allocation rule on those same stocks.
+Evaluating such policies is difficult under non-stationarity and small effective
+sample sizes, as \citet{bai2024rlfinance} discuss.
+
+\paragraph{Financial text.}
+\citet{tetlock2007giving} studies the relationship between news tone and market
+returns. General-purpose sentiment word lists can misclassify the language of
+financial filings, as \citet{loughran2011liability} show, and
+\citet{ke2019text} learn a return-predictive sentiment score from news using a
+sparse topic model. FinBERT models \citep{yang2020finbert,araci2019finbert} and
+BloombergGPT \citep{wu2023bloomberggpt} learn representations from financial
+corpora; for SEC filings we use the 110M-parameter FinBERT model of
+\citet{yang2020finbert}.
+
+\paragraph{Prediction and simple allocation rules.}
+\citet{gu2020empirical} find gradient-boosted trees competitive with other
+methods for return prediction, and our ranker is of that kind: LightGBM
+\citep{ke2017lightgbm} with the LambdaRank objective \citep{burges2010ranknet}.
+On the allocation side, the out-of-sample performance of $1/N$ allocation in
+\citet{demiguel2009optimal} motivates our equal-weight comparison.
+Repeated configuration searches can inflate backtest performance
+\citep{bailey2014pseudo,harvey2016cross}. Our configuration came out of such a
+search, which is why we report it and omit its selection year from the primary
+estimates.
+
+\paragraph{Policy parameterization and uncertainty.}
+Residual policy learning adds a learned correction to a fixed controller
+\citep{silver2018residual}, a construction we use in log-weight space.
+\citet{henderson2018matters} and \citet{agarwal2021precipice} examine variability
+across RL runs and uncertainty in algorithm comparisons. With both in mind, we
+report individual-seed metrics and resample matched seeds together with blocks
+of portfolio returns.
+
+\paragraph{Language-model evaluation.}
+Masked-model scores require a different interpretation from autoregressive
+likelihoods \citep{salazar2020masked}; our encoder diagnostic measures
+masked-token cross-entropy with fixed masks.
+\citet{glasserman2023lookahead} study look-ahead bias in language-model financial
+predictions. The annual splits of our downstream models do not address that
+bias for the encoder; they leave open whether it was exposed to
+evaluation-period documents earlier.

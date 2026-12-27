@@ -1,0 +1,47 @@
+\section{Data}
+\label{sec:data}
+
+\paragraph{Stock universe and fundamentals.}
+We reconstruct S\&P~500 membership intervals from public constituent-change
+records and map the companies to SEC central index keys and CRSP permanent
+identifiers; a stock is eligible only if it is a member on the signal date.
+Fundamentals come from Sharadar SF1 through Nasdaq Data Link; we use the
+as-reported quarterly values (ARQ), joined on the recorded filing date.
+Coverage is incomplete. About 600 of the roughly 900 historical constituents
+have usable fundamentals, and because the exclusions mainly affect older
+delisted companies, the eligible universe grows from roughly 300 stocks in 2002
+to about 500 in later years.
+
+\paragraph{Stock returns.}
+CRSP supplies daily prices and returns through Wharton Research Data Services.
+Ignoring delisting returns is a known source of backtest bias
+\citep{shumway1997delisting}, so for legacy CRSP records we combine ordinary and
+delisting returns as $(1+\mathrm{RET})(1+\mathrm{DLRET})-1$ and then convert the
+remaining value to cash.
+
+Five isolated missing quotes receive the preceding closing valuation. We allow
+this only when three conditions hold together: the following recorded return
+reconciles the price change, both endpoints fall within one reporting week, and
+no order can execute during the gap. The weekly return of an unchanged holding
+is then preserved. Any other unknown return on a held stock stops the
+simulation, and the reproduction package records the five cases.
+
+\paragraph{SEC filings.}
+The EDGAR corpus contains 10-K annual reports, 10-Q quarterly filings, and 8-K
+material-event disclosures. Its 226{,}919 filings cover 614 companies and occupy
+about 746\,GB as SGML envelopes. Cleaning removes HTML and XBRL markup,
+base64-encoded attachments, and residual table and namespace content using a
+sliding-window content-density filter, which leaves 226{,}915 filings and
+53\,GB of text for embeddings and continued pretraining.
+
+\paragraph{Macroeconomic variables.}
+We use four FRED series: the 10-year and 3-month Treasury yields, the difference
+between the 10-year and 2-year yields \citep{estrella1998predicting}, and VIX.
+
+\paragraph{ETF returns.}
+SPY and RSP provide broad equity comparisons, and IEF supplies the bond
+component of the 60/40 strategy. Their returns come from adjusted daily closes
+downloaded from Yahoo Finance's chart endpoint; we retain the source responses,
+including dividend and split records. Compared against the stored ETF series,
+these histories show a largest daily return discrepancy below 0.025 basis
+points for each fund.

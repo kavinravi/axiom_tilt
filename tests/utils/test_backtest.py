@@ -10,6 +10,7 @@ from src.utils.backtest import (
     equal_weight_weights,
     min_variance_weights,
     score_proportional_weights,
+    run_strategy,
 )
 
 
@@ -99,3 +100,28 @@ def test_compute_strategy_metrics_handles_all_negative_returns():
     out = compute_strategy_metrics(weekly_returns, weekly_turnover, cost_bps=5.0)
     assert out['annualized_return'] < 0
     assert out['max_drawdown'] < 0
+
+
+def test_metrics_use_arithmetic_sharpe_target_downside_and_initial_equity():
+    r = np.array([-0.2, 0.1, -0.1, 0.05])
+    m = compute_strategy_metrics(r, np.zeros(4))
+    assert m['sharpe'] == pytest.approx(r.mean() / r.std(ddof=1) * np.sqrt(52))
+    assert m['sortino'] == pytest.approx(r.mean() / np.sqrt((.2**2 + .1**2) / 4) * np.sqrt(52))
+    assert m['max_drawdown'] == pytest.approx(-.208)
+
+
+def test_turnover_tracks_identity_drift_and_walk_boundary():
+    # First name doubles, then leaves. Sell 2/3 and buy 1/2 + 1/6.
+    frames = {
+        0: pd.DataFrame(dict(permno=[1, 2], score=[1., 0.], fwd_ret_5d=[1., 0.])),
+        1: pd.DataFrame(dict(permno=[3, 2], score=[1., 0.], fwd_ret_5d=[0., 0.])),
+        2: pd.DataFrame(dict(permno=[2, 3], score=[1., 0.], fwd_ret_5d=[0., 0.])),
+    }
+    fn = lambda *_: np.array([.5, .5])
+    r, t = run_strategy([0, 1, 2], frames, fn)
+    np.testing.assert_allclose(r, [.5, 0, 0])
+    np.testing.assert_allclose(t, [1., 4/3, 0.])
+    state = {}
+    r1, t1 = run_strategy([0], frames, fn, state)
+    r2, t2 = run_strategy([1, 2], frames, fn, state)
+    np.testing.assert_allclose(np.r_[t1, t2], t)

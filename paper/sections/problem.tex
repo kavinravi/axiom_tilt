@@ -1,0 +1,42 @@
+\section{Problem definition}
+\label{sec:problem}
+
+At each available Friday signal date $t$, a ranker selects $K=30$ stocks from
+historical S\&P~500 constituents with usable data, and an allocator then sets
+target weights $w_t\in\mathbb{R}^{K}$ from the scores, selected stock features,
+macroeconomic variables, and current holdings. We require $w_{i,t}\geq0$ and
+$\sum_i w_{i,t}=1$, with no further cap on individual positions.
+
+Within this setup we test two questions:
+\begin{description}
+  \item[RQ1] Does adding SEC filing features to the ranker improve after-cost
+  Sharpe relative to structured features alone?
+  \item[RQ2] On the same thirty candidates, does PPO improve after-cost Sharpe
+  relative to \SP?
+\end{description}
+
+Target weights are fixed once the Friday inputs arrive, but orders execute only
+at the next trading session's close, and existing holdings earn returns until
+then. To make the accounting precise, let $h_{i,d-1}$ be the weight entering
+day $d$ and $r_{i,d}$ the stock's close-to-close total return, so that the gross
+portfolio return is $g_d=\sum_i h_{i,d-1}r_{i,d}$. We write $\tilde h_{i,d}$
+for the pretrade stock weight after returns and delisting proceeds. Turnover at
+an execution close is $\tau_d=\sum_{i\in U_d}|w_{i,d}-\tilde h_{i,d}|$, where
+$U_d$ contains all old and new holdings and absent positions have weight zero;
+on all other days $\tau_d=0$. With cost $c=5$\bps{} per dollar purchased or
+sold, daily net return is
+\begin{equation}
+ R_d=(1+g_d)\left(1-\frac{c}{10^4}\tau_d\right)-1.
+ \label{eq:netret}
+\end{equation}
+The simulation starts from cash and charges the initial purchase. Holdings
+continue across annual model changes, and delisting proceeds stay in cash until
+the next rebalance. Fees are deducted pro rata at the execution close. The
+calculation omits market impact and the exact cash financing within a trade.
+
+Daily net returns compound into Friday-ending calendar weeks. From the weekly
+returns we report the annualized Sharpe ratio
+$\mathrm{SR}=\sqrt{52}\,\bar R/\hat\sigma_R$, where $\bar R$ is their arithmetic
+mean, $\hat\sigma_R$ their sample standard deviation, and the risk-free rate is
+taken to be zero. CAGR is reported alongside as a separate measure of compound
+growth, and Appendix~\ref{app:metrics} defines the remaining metrics.

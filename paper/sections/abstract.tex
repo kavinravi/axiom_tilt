@@ -1,0 +1,18 @@
+Once a supervised ranker has chosen which stocks to hold, it is unclear how
+much is gained by learning their weights as well. We compare proximal policy
+optimization (PPO) with deterministic allocation rules for weekly equity
+portfolios of thirty stocks, which a LightGBM ranker selects using structured
+data and FinBERT representations of SEC filings. PPO chooses weights by
+adjusting a softmax transformation of the ranker scores; the reference
+strategy uses those softmax weights directly. We evaluate five matched seeds
+over 2010--2024, tracking daily holdings and charging 5 basis points per dollar
+traded at the next session's close. With text features, PPO reaches a mean
+annualized Sharpe ratio of 0.753 (sample standard deviation 0.061 across seeds)
+against 0.750 for the reference rule, a paired difference of 0.004 with a 95\%
+bootstrap interval of $[-0.131,\,0.123]$. It also trades about 41\% more
+capital per week. Adding text raises the Sharpe estimates for PPO, the softmax
+rule, and equal weighting alike, yet all three intervals include zero. We therefore
+find no statistically significant improvement from either PPO or text under the
+chosen configuration. Because that configuration was selected on historical
+performance, constituent coverage is incomplete, and the encoder's training
+dates are unknown, these results do not support a prospective interpretation.
