@@ -1,0 +1,34 @@
+{
+  "start": "2009-01-02",
+  "end": "2024-12-27",
+  "primary_start": "2010-01-01",
+  "execution_delays": [
+    0,
+    1
+  ],
+  "primary_delay": 1,
+  "cost_bps": [
+    5,
+    10,
+    20
+  ],
+  "seeds": [
+    42,
+    43,
+    44,
+    45,
+    46
+  ],
+  "decision": "Friday inputs after close; weights fixed at signal time",
+  "execution": "Target weights at delayed close; old holdings earn returns until execution",
+  "delisting": "Legacy RET combined with DLRET once, then proceeds held as cash",
+  "missing_returns": "Fail except one-session stale marks with reconciled next returns, within-week and no possible trades",
+  "annualization": "Calendar-week compounded daily returns; 52 weeks/year",
+  "scope": "Frozen-policy sensitivity, not retraining or clean prospective evaluation",
+  "training": "Historical five-session rewards retained; no retraining",
+  "candidates": "Historical eligibility",
+  "code_sha256": {
+    "src/utils/execution.py": "f0d04ff1705585c6b2922f87f24657d7873fc1ab0d9c1df9f054d1a76735b288",
+    "experiments/execution_timing.py": "8d9044d4124d43438c567b9ea9016f3fe2bf186cbc617ebc2a787c90dd1a6d8e"
+  }
+}

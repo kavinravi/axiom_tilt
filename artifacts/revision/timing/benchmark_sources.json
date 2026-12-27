@@ -1,0 +1,20 @@
+[
+  {
+    "ticker": "SPY",
+    "url": "https://query1.finance.yahoo.com/v8/finance/chart/SPY?period1=1199145600&period2=1738368000&interval=1d&events=div,splits",
+    "sha256": "9447d9da12270500c31cfd457c4f7f0b4b38ee94bf1cceae32dba3ae79f307b9",
+    "cached_file_time_utc": "2026-11-17T08:23:19.449640+00:00"
+  },
+  {
+    "ticker": "RSP",
+    "url": "https://query1.finance.yahoo.com/v8/finance/chart/RSP?period1=1199145600&period2=1738368000&interval=1d&events=div,splits",
+    "sha256": "71965f4672ee62f9ade448581f64382bcac28fe01032c0d164cd3d77a413d9e4",
+    "cached_file_time_utc": "2026-11-17T08:23:19.637409+00:00"
+  },
+  {
+    "ticker": "IEF",
+    "url": "https://query1.finance.yahoo.com/v8/finance/chart/IEF?period1=1199145600&period2=1738368000&interval=1d&events=div,splits",
+    "sha256": "bed9f2ea204f09f5d47f7437eb18fbb11394bd9af0024642a605d1fda281bfa9",
+    "cached_file_time_utc": "2026-11-17T08:23:19.901085+00:00"
+  }
+]
